@@ -50,6 +50,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "313802675672-3811t6rmdi7ilnigthovjorq5bi560dt.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.kyrgyztestapp",
+            "certificate_hash": "dcf1a8f4eca1acb130ad454011bc4cf82894d711"
+          }
+        },
+        {
           "client_id": "313802675672-ua14h3su8dqcieffs9vftt4geg3pjnco.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
@@ -99,6 +107,14 @@
           "android_info": {
             "package_name": "kg.kyrgyztest.app",
             "certificate_hash": "61d187d44af7df4c39fee853dd4791cc9c77b896"
+          }
+        },
+        {
+          "client_id": "313802675672-j7e5i2hkkgf570pop5aqnrmqh3rfm309.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "kg.kyrgyztest.app",
+            "certificate_hash": "dcf1a8f4eca1acb130ad454011bc4cf82894d711"
           }
         },
         {
