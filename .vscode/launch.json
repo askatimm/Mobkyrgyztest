@@ -2,19 +2,18 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "KyrgyzTest (Test Store)",
+      "name": "KyrgyzTest (Finik)",
       "type": "dart",
       "request": "launch",
       "program": "lib/main.dart",
-      "toolArgs": [
-        "--dart-define-from-file=config/test-store.json"
-      ]
+      "flutterMode": "debug"
     },
     {
-      "name": "KyrgyzTest (default)",
+      "name": "KyrgyzTest (Release)",
       "type": "dart",
       "request": "launch",
-      "program": "lib/main.dart"
+      "program": "lib/main.dart",
+      "flutterMode": "release"
     }
   ]
 }
