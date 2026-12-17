@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:cloud_functions/cloud_functions.dart';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
@@ -24,6 +25,10 @@ class PremiumService {
   /// Call once, after Firebase initialization. Missing iOS configuration does
   /// not prevent users from opening the rest of the app.
   static Future<void> init() async {
+    _authSubscription ??= FirebaseAuth.instance.authStateChanges().listen((_) {
+      premiumStatus.value = false;
+      unawaited(syncUserWithRevenueCat());
+    });
     if (_configured || kIsWeb) return;
     final android = defaultTargetPlatform == TargetPlatform.android;
     final ios = defaultTargetPlatform == TargetPlatform.iOS;
@@ -48,11 +53,6 @@ class PremiumService {
         },
       );
       _configured = true;
-      _authSubscription = FirebaseAuth.instance.authStateChanges().listen((_) {
-        premiumStatus.value = false;
-        unawaited(syncUserWithRevenueCat());
-      });
-      await syncUserWithRevenueCat();
     } catch (error) {
       if (kDebugMode) debugPrint('RevenueCat initialization failed: $error');
     }
@@ -61,16 +61,16 @@ class PremiumService {
   /// Authentication succeeds even if billing is temporarily offline. Purchase
   /// and restore operations always require successful identity synchronization.
   static Future<void> syncUserWithRevenueCat({bool forceRefresh = false}) async {
-    if (!_configured) return;
+    final startingUid = _currentUid;
     try {
       if (_currentUid == null) {
         premiumStatus.value = false;
-        await _session!.clearIdentity();
+        if (_configured) await _session!.clearIdentity();
       } else {
         await refreshStatus(forceRefresh: forceRefresh);
       }
     } catch (error) {
-      premiumStatus.value = false;
+      if (startingUid == _currentUid) premiumStatus.value = false;
       if (kDebugMode) debugPrint('RevenueCat synchronization failed: $error');
     }
   }
@@ -82,22 +82,16 @@ class PremiumService {
   }
 
   static Future<bool> refreshStatus({bool forceRefresh = false}) async {
-    _requireConfigured();
     final uid = _currentUid;
     if (uid == null) {
       premiumStatus.value = false;
       return false;
     }
-    final info = await _session!.forCurrentUser(() async {
-      if (forceRefresh) await Purchases.invalidateCustomerInfoCache();
-      return Purchases.getCustomerInfo();
-    });
-    return _updateStatus(info, uid);
-  }
-
-  static bool _updateStatus(CustomerInfo info, String uid) {
+    final response = await FirebaseFunctions.instance
+        .httpsCallable('getPremiumStatus')
+        .call();
     if (_currentUid != uid) throw const PremiumAccountChangedException();
-    final active = info.entitlements.active.containsKey(PremiumConfig.entitlementId);
+    final active = response.data['active'] == true;
     premiumStatus.value = active;
     return active;
   }
@@ -118,14 +112,19 @@ class PremiumService {
     if (_billingBusy) throw const PremiumBusyException();
     _billingBusy = true;
     try {
-      final info = await _session!.forCurrentUser(() => action(uid));
-      return _updateStatus(info, uid);
+      await _session!.forCurrentUser(() => action(uid));
+      if (_currentUid != uid) throw const PremiumAccountChangedException();
+      return refreshStatus(forceRefresh: true);
     } finally {
       _billingBusy = false;
     }
   }
 
-  static Future<bool> showPaywall({bool serverDenied = false}) => _runBilling((uid) async {
+  static Future<bool> showPaywall({bool serverDenied = false}) async {
+    final uidBefore = _currentUid;
+    if (await refreshStatus()) return true;
+    if (uidBefore != _currentUid) throw const PremiumAccountChangedException();
+    return _runBilling((uid) async {
     // Test Store subscriptions can expire while the SDK still holds a cached
     // active entitlement. Refresh before deciding to skip the purchase screen.
     await Purchases.invalidateCustomerInfoCache();
@@ -151,7 +150,8 @@ class PremiumService {
     if (result == PaywallResult.error) throw const PremiumUnavailableException();
     await Purchases.invalidateCustomerInfoCache();
     return Purchases.getCustomerInfo();
-  });
+    });
+  }
 
   /// Restore can display an OS prompt; call only after a user's explicit tap.
   static Future<bool> restorePurchases() => _runBilling((_) => Purchases.restorePurchases());

@@ -94,7 +94,9 @@ function requireObjectKey(value, fieldName) {
   return key;
 }
 
+const finik = require("./lib/finik");
 async function requirePremium(uid, config) {
+  if (await finik.active(db, uid)) return;
   try {
     if (!(await hasRevenueCatEntitlement(uid, config))) {
       throw new HttpsError("permission-denied", "PREMIUM_REQUIRED");
@@ -817,3 +819,84 @@ Essay:
     }
   }
 );
+
+const { onRequest } = require("firebase-functions/v2/https");
+exports.getPremiumStatus = onCall({secrets:[VIDEO_ACCESS_CONFIG]}, async request => {
+  const uid = requireAuthenticatedUser(request);
+  try {
+    await requirePremium(uid,premiumConfig());
+    return {active:true};
+  } catch(e) {
+    if(e.code === "permission-denied") return {active:false};
+    throw e;
+  }
+});
+
+exports.getFinikQuote = onCall({}, request => {
+  const uid = requireAuthenticatedUser(request);
+  const price = process.env.FINIK_ENABLED === "true" ? finik.quote(uid,process.env) : null;
+  return {price,uid};
+});
+
+exports.createFinikPayment = onCall({
+  secrets:["FINIK_ACCOUNT_ID","FINIK_PRIVATE_KEY","FINIK_API_KEY"],
+  maxInstances:3
+}, async request => {
+  const uid = requireAuthenticatedUser(request);
+  if (request.auth.token?.firebase?.sign_in_provider === "anonymous")
+    throw new HttpsError("permission-denied","Sign in first");
+  const price = finik.quote(uid,process.env);
+  if(process.env.FINIK_ENABLED !== "true" || !price ||
+      request.data?.expectedPrice !== price || request.data?.expectedUid !== uid)
+    throw new HttpsError("failed-precondition","Checkout disabled");
+  try {
+    const url = await finik.create(db,uid,process.env,fetch,request.data?.lang);
+    if(url !== "busy") return {url};
+  } catch {
+    logger.error("Finik checkout failed");
+  }
+  throw new HttpsError("unavailable","Retry later");
+});
+
+exports.finikWebhook = onRequest({maxInstances:3}, async (req,res) => {
+  if(req.method !== "POST" || !req.is("application/json") ||
+     Object.keys(req.query).length || req.rawBody.length > 65536) return res.sendStatus(400);
+  try {
+    if(!finik.authentic(req.headers,req.body,Date.now())) return res.sendStatus(403);
+    if(!await finik.settle(db,req.body,Date.now())) {
+      logger.warn("Finik: signed event did not match order");
+      return res.sendStatus(409);
+    }
+    return res.sendStatus(200);
+  } catch {
+    logger.error("Finik settlement failed");
+    return res.sendStatus(503);
+  }
+});
+
+exports.finikCheckout = onRequest({}, (req,res) => {
+  res.set("Cache-Control","no-store");
+  res.set("Referrer-Policy","no-referrer");
+  res.set("X-Frame-Options","DENY");
+  return res.sendFile(__dirname + "/checkout.html");
+});
+
+function returnPage(lang){
+ const ky=lang==='ky';
+ const title=ky?'Колдонмого кайтыңыз':'Вернитесь в приложение';
+ return '<!doctype html><html lang="'+lang+'"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>KyrgyzTest Premium</title>'+
+ '<style>*{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;background:#eff4fc;color:#142a58;font:16px/1.5 system-ui,sans-serif;padding:18px}main{max-width:420px;padding:30px 22px;text-align:center;background:white;border-radius:24px;box-shadow:0 10px 36px #142a5812}header{font-size:20px;font-weight:750;color:#2654c9}h1{font-size:24px;line-height:1.25}section{padding:16px;border-radius:16px;background:#eaf7ef;color:#14633e}p{color:#455676}svg{margin-top:26px}</style>'+
+ '<main><header>KyrgyzTest Premium</header><svg aria-hidden="true" width="46" height="58" viewBox="0 0 46 58" fill="none" stroke="#2654c9" stroke-width="3" stroke-linecap="round"><rect x="7" y="2" width="32" height="54" rx="7"/><path d="M20 49h6M17 26h13m-7-7-7 7 7 7"/></svg><h1>'+title+'</h1><section>'+
+ (ky?'Finik төлөмдү ырастагандан кийин Premium 30 күнгө автоматтык түрдө иштетилет.':'После подтверждения оплаты в Finik Premium активируется автоматически на 30 дней.')+
+ '</section><p>'+(ky?'Бул өтмөктү жаап, KyrgyzTest колдонмосуна кайтыңыз. Кайра кирүүнүн кереги жок.':'Закройте эту вкладку и вернитесь в KyrgyzTest. Повторно входить в аккаунт не нужно.')+'</p></main></html>';
+}
+function makeReturn(lang) {
+  return onRequest({}, (req,res) => {
+    res.set("Cache-Control","no-store");
+    res.set("Referrer-Policy","no-referrer");
+    res.set("X-Frame-Options","DENY");
+    return res.status(200).type("html").send(returnPage(lang));
+  });
+}
+exports.finikReturn = makeReturn("ky");
+exports.finikReturnRu = makeReturn("ru");

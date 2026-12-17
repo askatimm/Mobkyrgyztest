@@ -1,0 +1,90 @@
+<!doctype html><html lang="ru"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KyrgyzTest · Premium</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff4fc;font:16px/1.5 system-ui;color:#16274b;display:grid;min-height:100svh;place-items:center}
+main{width:min(92%,440px);background:white;padding:30px;border-radius:24px;box-shadow:0 16px 60px #10215212}
+header{color:#3253bb;font-weight:750}h1{margin:24px 0 4px;font-size:32px;letter-spacing:-1px}
+section{background:#142a58;color:white;padding:20px;border-radius:16px;margin:20px 0}
+b{font-size:26px;color:#ffdc9c}input,button{font:inherit;width:100%;padding:12px;border-radius:10px;border:1px solid #cfd8ea;margin:5px 0}
+button{cursor:pointer;background:#2654c9;color:white;border:none;font-weight:600}button.secondary{background:#edf3ff;color:#2443a0}button:disabled{opacity:.5}
+small,p{color:#52617c}output{display:block;margin-top:12px;overflow-wrap:anywhere}
+</style>
+<body><template id="purchase"><main><header>KyrgyzTest</header><h1>Premium</h1>Видеоуроки и проверка письменных работ с ИИ в разделе «Жазуу».
+<section><b id="price">Premium</b> / 30 дней<br>Разовая оплата без автопродления</section>
+<form id="login"><p>Войдите в тот же аккаунт, что и в приложении.</p>
+<label>Электронная почта<input type="email" autocomplete="username" required></label>
+<label>Пароль<input type="password" autocomplete="current-password" required></label>
+<button>Войти</button><button class="secondary" type="button" id="google">Войти через Google</button></form>
+<div hidden id="profile"><output id="account"></output>
+<button hidden id="buy">Оплатить через Finik</button>
+<button class="secondary" id="check">Проверить доступ</button>
+<button class="secondary" id="leave">Сменить аккаунт</button></div>
+<output id="msg" role="status">Подключение…</output></main></template>
+<template id="back"><main>
+<header>KyrgyzTest · Premium</header>
+<h1>Вернитесь в приложение</h1>
+<section>Повторно входить в аккаунт не нужно. После подтверждения Finik доступ появится автоматически.</section>
+<p>Закройте эту вкладку и откройте KyrgyzTest. Если деньги списаны, не оплачивайте повторно.</p>
+<hr>
+<p lang="ky">KyrgyzTest колдонмосуна кайтыңыз. Кайра кирүүнүн кереги жок. Finik төлөмдү ырастагандан кийин Premium автоматтык түрдө иштей баштайт. Акча алынган болсо, кайра төлөбөңүз.</p>
+</main></template>
+<script>
+const back = new URLSearchParams(location.search).get('return') === '1';
+document.body.append(document.getElementById(back ? 'back' : 'purchase').content.cloneNode(true));
+</script>
+<script type="module">
+if (!back) {
+const { initializeApp } = await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js');
+const {getAuth,onAuthStateChanged,signInWithEmailAndPassword,GoogleAuthProvider,signInWithPopup,signOut} = await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js');
+const {getFunctions,httpsCallable} = await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js');
+const app=initializeApp({"apiKey": "AIzaSyC63BHxBKpL_Nm5QP8OogglVeZ_y2qDkg0", "appId": "1:313802675672:web:5a9ad512eef104fc61cead", "messagingSenderId": "313802675672", "projectId": "kyrgyztest-app", "authDomain": "kyrgyztest-app.firebaseapp.com", "storageBucket": "kyrgyztest-app.firebasestorage.app"});
+const auth=getAuth(app), api=getFunctions(app,'us-central1'), el=id=>document.getElementById(id);
+const say=t=>el('msg').textContent=t;
+
+let generation=0, quote=null;
+async function check(){
+ const user=auth.currentUser, version=++generation;
+ quote=null;
+ el('price').textContent='Premium';
+ el('buy').hidden=true;
+ say('Проверяем доступ…');
+ try{
+  const {data}=await httpsCallable(api,'getPremiumStatus')();
+  if(version!==generation || user!==auth.currentUser)return;
+  if(!data.active){
+   const result=await httpsCallable(api,'getFinikQuote')();
+   if(version!==generation || user!==auth.currentUser || result.data.uid!==user.uid)return;
+   if(!result.data.price){say('Оплата пока недоступна для этого аккаунта.');return;}
+   quote={expectedPrice:result.data.price,expectedUid:user.uid};
+   el('price').textContent=result.data.price+' сомов';
+   el('buy').textContent='Оплатить '+result.data.price+' сомов через Finik';
+   el('buy').hidden=false;
+  }
+  say(data.active?'Premium активен. Вернитесь в приложение.':'Premium пока не активен.');
+ }catch{say('Не удалось проверить доступ. Повторите проверку позже.')}
+}
+onAuthStateChanged(auth,u=>{
+ generation++;
+ el('login').hidden=!!u;el('profile').hidden=!u;el('account').textContent=u?.email||'';
+ if(u)check();else say('');
+});
+el('login').onsubmit=async e=>{
+ e.preventDefault();const f=e.currentTarget;
+ try{await signInWithEmailAndPassword(auth,f.elements[0].value.trim(),f.elements[1].value);f.reset()}
+ catch{say('Не удалось войти. Проверьте почту и пароль.')}
+};
+el('google').onclick=()=>signInWithPopup(auth,new GoogleAuthProvider()).catch(()=>say('Не удалось войти через Google.'));
+el('check').onclick=check;
+el('leave').onclick=()=>signOut(auth);
+el('buy').onclick=async()=>{
+ const u=auth.currentUser;
+ el('buy').disabled=true;
+ try{
+  const {data}=await httpsCallable(api,'createFinikPayment')({...quote,lang:'ru'});
+  if(u===auth.currentUser)location.assign(data.url);
+ }catch{say('Оплата сейчас недоступна. Попробуйте позже.')}
+ finally{el('buy').disabled=false}
+};
+}
+</script></html>

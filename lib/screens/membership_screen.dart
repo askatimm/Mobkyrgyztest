@@ -74,13 +74,16 @@ class _MembershipScreenState extends State<MembershipScreen>
     }
     setState(() => _busy = true);
     try {
-      final active = restore
-          ? await PremiumService.restorePurchases()
-          : await PremiumService.showPaywall();
+      final bool active;
+      if (restore) {
+        active = await PremiumService.restorePurchases();
+      } else {
+        active = await openPremiumPaywall(context);
+      }
       if (!mounted) return;
       setState(() => _statusUnavailable = false);
       if (restore) _notice(active ? 'premium_restored' : 'premium_no_purchases');
-      if (!restore && active) _notice('premium_purchase_success');
+
     } catch (error) {
       if (mounted) showPremiumError(context, error);
     } finally {

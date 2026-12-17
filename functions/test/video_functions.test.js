@@ -6,7 +6,7 @@ const vm = require("node:vm");
 const { RevenueCatUnavailableError } = require("../lib/video_access");
 
 // Exercise the actual callable handlers without Firebase credentials or S3.
-function handlers({ premium = true, unavailable = false, active = true } = {}) {
+function handlers({ finikUid, premium = true, unavailable = false, active = true } = {}) {
   const calls = { premium: [], firestore: 0, signed: [], options: [] };
   class HttpsError extends Error {
     constructor(code, message) { super(message); this.code = code; }
@@ -17,8 +17,9 @@ function handlers({ premium = true, unavailable = false, active = true } = {}) {
     revenueCat: { apiKey: "dummy", entitlementId: "KyrgyzTest Pro" },
   };
   const modules = {
+    "./lib/finik": {active: async (_,uid) => uid === finikUid},
     "firebase-functions/v2": { setGlobalOptions() {} },
-    "firebase-functions/v2/https": { HttpsError, onCall: (options, callback) => {
+    "firebase-functions/v2/https": { HttpsError, onRequest: (_,fn) => fn, onCall: (options, callback) => {
       calls.options.push(options);
       return callback;
     } },
@@ -125,4 +126,13 @@ test("AI writing fails closed when RevenueCat cannot verify a subscription", asy
     essay: "A test essay", levelId: "level_c1", taskId: "task-1",
   } }), { code: "unavailable" });
   assert.equal(app.calls.firestore, 0);
+});
+
+test("Finik grants playback and status only to the authenticated owner during RC outage", async () => {
+  const app = handlers({finikUid:"paid", unavailable:true});
+  const req = {auth:{uid:"paid"}, data:{videoId:"lesson-1"}};
+  assert.equal((await app.getPremiumStatus(req)).active,true);
+  await app.getVideoPlaybackUrl(req);
+  assert.equal(app.calls.signed.length,1);
+  await assert.rejects(app.getPremiumStatus({auth:{uid:"other"},data:{uid:"paid"}}),{code:"unavailable"});
 });

@@ -168,7 +168,7 @@ class _QuizScreenState extends State<QuizScreen>
       try {
         if (!await PremiumService.refreshStatus(forceRefresh: true)) {
           if (mounted) {
-            await openPremiumPaywall(context);
+            await openPremiumPaywall(context, statusChecked: true);
           }
           return;
         }
@@ -1465,7 +1465,22 @@ class _QuizScreenState extends State<QuizScreen>
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
+          ValueListenableBuilder<bool>(
+            valueListenable: PremiumService.premiumStatus,
+            builder: (context, active, _) {
+              if (!active) {
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.workspace_premium_rounded),
+                    onPressed: () async { await openPremiumPaywall(context); },
+                    label: Text(context.locale.languageCode == 'ky'
+                        ? 'Жасалма интеллект менен текшерүү · Premium'
+                        : 'ИИ-проверка · Premium'),
+                  ),
+                );
+              }
+              return Container(
             width: double.infinity,
             margin: const EdgeInsets.only(bottom: 16),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -1514,6 +1529,8 @@ class _QuizScreenState extends State<QuizScreen>
                   ),
               ],
             ),
+          );
+            },
           ),
           // FutureBuilder<bool>(
           //   future: _userService.isPremium(),
