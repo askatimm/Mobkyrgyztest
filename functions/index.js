@@ -96,7 +96,8 @@ function requireObjectKey(value, fieldName) {
 
 const finik = require("./lib/finik");
 async function requirePremium(uid, config) {
-  if (await finik.active(db, uid)) return;
+  const until = await finik.activeUntil(db, uid);
+  if (until !== null) return until;
   try {
     if (!(await hasRevenueCatEntitlement(uid, config))) {
       throw new HttpsError("permission-denied", "PREMIUM_REQUIRED");
@@ -824,8 +825,8 @@ const { onRequest } = require("firebase-functions/v2/https");
 exports.getPremiumStatus = onCall({secrets:[VIDEO_ACCESS_CONFIG]}, async request => {
   const uid = requireAuthenticatedUser(request);
   try {
-    await requirePremium(uid,premiumConfig());
-    return {active:true};
+    const until = await requirePremium(uid,premiumConfig());
+    return {active:true, finikUntil:until ?? null};
   } catch(e) {
     if(e.code === "permission-denied") return {active:false};
     throw e;

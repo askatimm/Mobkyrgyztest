@@ -115,8 +115,21 @@ void showPremiumError(BuildContext context, Object error) {
 }
 
 
+Widget finikMembershipButton(String uid, bool ky, int? until) =>
+    _FinikButton(key: ValueKey((uid, until, ky)), uid: uid, ky: ky,
+        embedded: true, until: until);
+
+String finikDate(int ms) {
+  final d = DateTime.fromMillisecondsSinceEpoch(ms);
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${two(d.day)}.${two(d.month)}.${d.year} ${two(d.hour)}:${two(d.minute)}';
+}
+
 class _FinikButton extends StatefulWidget {
-  const _FinikButton({required this.uid, required this.ky});
+  const _FinikButton({super.key, required this.uid, required this.ky,
+      this.embedded = false, this.until});
+  final bool embedded;
+  final int? until;
   final String uid;
   final bool ky;
 
@@ -138,7 +151,7 @@ class _FinikButtonState extends State<_FinikButton> {
   }
 
   void _onAccess() {
-    if (!current || !PremiumService.premiumStatus.value) return;
+    if (widget.embedded || !current || !PremiumService.premiumStatus.value) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !current || !PremiumService.premiumStatus.value) return;
       if (ModalRoute.of(context)?.isCurrent == true) {
@@ -180,7 +193,32 @@ class _FinikButtonState extends State<_FinikButton> {
     try {
       final active = await PremiumService.refreshStatus(forceRefresh: true);
       if (!mounted || !current) return;
-      if (active) return;
+      if (active != (widget.until != null) ||
+          PremiumService.details.value?.until != widget.until) {
+        return;
+      }
+      if (widget.until != null) {
+        if (!mounted) return;
+        final ky = widget.ky;
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (dialog) => AlertDialog(
+            title: Text(ky ? 'Premium мөөнөтүн узартасызбы?' : 'Продлить Premium?'),
+            content: Text(ky ? 'Дагы 30 күн үчүн $price сом төлөйсүз.' :
+                'Стоимость дополнительных 30 дней: $price сом.'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(dialog, false),
+                child: Text(ky ? 'Жокко чыгаруу' : 'Отмена')),
+              FilledButton(onPressed: () => Navigator.pop(dialog, true),
+                child: Text(ky ? 'Төлөөгө өтүү' : 'Перейти к оплате')),
+            ],
+          ),
+        );
+        if (confirmed != true || !current ||
+            PremiumService.details.value?.until != widget.until) {
+        return;
+      }
+      }
       final result = await FirebaseFunctions.instance
           .httpsCallable('createFinikPayment').call({
         'expectedPrice': price, 'expectedUid': widget.uid,
@@ -207,7 +245,7 @@ class _FinikButtonState extends State<_FinikButton> {
   Widget build(BuildContext context) {
     final ky = widget.ky;
     if (loading) return const LinearProgressIndicator();
-    if (opened) {
+    if (opened && !widget.embedded) {
       return Text(ky ? 'Төлөгөндөн кийин кирүү укугун текшериңиз.'
           : 'После оплаты нажмите «Проверить доступ».');
     }
@@ -221,12 +259,27 @@ class _FinikButtonState extends State<_FinikButton> {
       return Text(ky ? 'Бул аккаунт үчүн төлөм азыр жеткиликсиз.'
           : 'Оплата для этого аккаунта пока недоступна.');
     }
+    final label = widget.until != null
+        ? (ky ? '30 күнгө узартуу · $price сом' : 'Продлить на 30 дней · $price сом')
+        : (ky ? 'Finik аркылуу төлөө · $price сом' : 'Оплатить через Finik · $price сом');
     return Column(mainAxisSize: MainAxisSize.min, children: [
-      Text(ky ? '30 күнгө · Автоматтык узартуу жок' : '30 дней · Без автопродления'),
-      const SizedBox(height: 8),
-      FilledButton.icon(onPressed: _pay, icon: const Icon(Icons.open_in_new),
-        label: Text(ky ? 'Finik аркылуу төлөө · $price сом'
-            : 'Оплатить через Finik · $price сом')),
+      Text(ky ? '30 күнгө · Автоматтык узартуу жок' : '30 дней · Без автопродления',
+          textAlign: TextAlign.center, style: const TextStyle(
+            fontSize: 13, height: 1.5, color: Color(0xFF536679))),
+      const SizedBox(height: 10),
+      SizedBox(width: double.infinity, child: FilledButton.icon(
+        onPressed: _pay,
+        style: FilledButton.styleFrom(
+          backgroundColor: const Color(0xFF284F77),
+          foregroundColor: Colors.white,
+          minimumSize: const Size(0, 52),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+        icon: Icon(widget.until == null ? Icons.open_in_new_rounded :
+            Icons.update_rounded, size: 20),
+        label: Text(label, textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+      )),
     ]);
   }
 }

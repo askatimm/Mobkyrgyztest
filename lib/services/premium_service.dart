@@ -12,6 +12,12 @@ import 'premium_session.dart';
 class PremiumService {
   /// UI status only. Firebase Functions independently authorize every video URL.
   static final ValueNotifier<bool> premiumStatus = ValueNotifier(false);
+  static bool get directFinik => !kIsWeb &&
+      defaultTargetPlatform == TargetPlatform.android &&
+      const bool.fromEnvironment('DIRECT_FINIK');
+  static final details = ValueNotifier<({bool active, int? until})?>(null);
+  static int _revision = 0;
+
   static bool _configured = false;
   static bool _billingBusy = false;
   static PremiumSession? _session;
@@ -26,6 +32,8 @@ class PremiumService {
   /// not prevent users from opening the rest of the app.
   static Future<void> init() async {
     _authSubscription ??= FirebaseAuth.instance.authStateChanges().listen((_) {
+      _revision++;
+      details.value = null;
       premiumStatus.value = false;
       unawaited(syncUserWithRevenueCat());
     });
@@ -87,12 +95,17 @@ class PremiumService {
       premiumStatus.value = false;
       return false;
     }
+    final revision = ++_revision;
     final response = await FirebaseFunctions.instance
         .httpsCallable('getPremiumStatus')
         .call();
     if (_currentUid != uid) throw const PremiumAccountChangedException();
     final active = response.data['active'] == true;
-    premiumStatus.value = active;
+    final until = response.data['finikUntil'];
+    if (revision == _revision) {
+      details.value = (active: active, until: active && until is int ? until : null);
+      premiumStatus.value = active;
+    }
     return active;
   }
 

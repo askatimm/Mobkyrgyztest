@@ -25,7 +25,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   String _previewName = '';
 
   Future<void> _openPremium() async {
-    if (DesignPreview.enabled || PremiumService.premiumStatus.value) {
+    if (DesignPreview.enabled || PremiumService.directFinik || PremiumService.premiumStatus.value) {
       await Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (_) => const MembershipScreen(),
       ));
@@ -340,7 +340,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ListTile(
                     leading: const Icon(Icons.workspace_premium_rounded, color: LearningColors.blue),
                     title: Text('premium_membership'.tr()),
-                    subtitle: Text('premium_restore_and_manage'.tr()),
+                    subtitle: ValueListenableBuilder(
+                      valueListenable: PremiumService.details,
+                      builder: (context, status, _) {
+                        if (status == null) return Text(context.locale.languageCode == 'ky' ? 'Кирүү укугун текшерүү' : 'Проверить доступ');
+                        final until = status.until;
+                        if (until == null) {
+                          return Text((status.active ? 'premium_active' : 'premium_inactive').tr());
+                        }
+                        final ky = context.locale.languageCode == 'ky';
+                        return Text(ky ? '${finikDate(until)} чейин активдүү'
+                            : 'Активен до ${finikDate(until)}',
+                            style: const TextStyle(color: Colors.teal));
+                      },
+                    ),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: _openPremium,
                   ),
@@ -363,13 +376,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     onTap: _sendFeedback,
                   ),
                   const Divider(height: 1),
-                  const ListTile(
-                    leading: Icon(
+                  ListTile(
+                    leading: const Icon(
                       Icons.phone_android,
                       color: Colors.blueAccent,
                     ),
-                    title: Text("+996 (555) 00-06-61"),
-                    subtitle: Text("Support Number"),
+                    title: const Text("+996 (555) 00-06-61"),
+                    subtitle: Text(context.locale.languageCode == 'ky' ? 'Колдоо кызматы' : 'Служба поддержки'),
                   ),
                   const Divider(height: 1),
                   ListTile(

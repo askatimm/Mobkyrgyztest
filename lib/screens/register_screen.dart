@@ -77,24 +77,31 @@ class _RegisterScreenState extends State<RegisterScreen> {
       return;
     }
 
+    final ky = context.locale.languageCode == 'ky';
+    var created = false;
     try {
       setState(() => _isLoading = true);
 
       final userCredential = await FirebaseAuth.instance
           .createUserWithEmailAndPassword(email: email, password: password);
 
+      created = true;
       await userCredential.user?.updateDisplayName(name);
 
       await _goToHome();
     } on FirebaseAuthException catch (e) {
-      String message = 'Аккаунт түзүү мүмкүн болгон жок';
-
-      if (e.code == 'email-already-in-use') {
-        message = 'email_already_used'.tr();
-      } else if (e.code == 'weak-password') {
-        message = 'password_too_weak'.tr();
-      }
-
+      if (!mounted) return;
+      debugPrint('Registration: ${e.code}');
+      final message = created
+          ? (ky ? 'Аккаунт түзүлдү. Кайра кириңиз.' : 'Аккаунт создан. Войдите снова.')
+          : switch (e.code) {
+              'email-already-in-use' => 'email_already_used'.tr(),
+              'weak-password' => 'password_too_weak'.tr(),
+              'invalid-email' => ky ? 'Электрондук почта дарегин текшериңиз.' : 'Проверьте адрес электронной почты.',
+              'network-request-failed' => ky ? 'Интернет байланышын текшериңиз.' : 'Проверьте подключение к интернету.',
+              'too-many-requests' => ky ? 'Аракеттер өтө көп. Кийинчерээк кайталаңыз.' : 'Слишком много попыток. Попробуйте позже.',
+              _ => ky ? 'Аккаунт түзүү мүмкүн болгон жок. Кийинчерээк кайталаңыз.' : 'Не удалось создать аккаунт. Попробуйте позже.',
+            };
       _showMessage(message);
     } finally {
       if (mounted) {

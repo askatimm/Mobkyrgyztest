@@ -17,7 +17,7 @@ function handlers({ finikUid, premium = true, unavailable = false, active = true
     revenueCat: { apiKey: "dummy", entitlementId: "KyrgyzTest Pro" },
   };
   const modules = {
-    "./lib/finik": {active: async (_,uid) => uid === finikUid},
+    "./lib/finik": {activeUntil: async (_,uid) => uid === finikUid ? 2000000000000 : null},
     "firebase-functions/v2": { setGlobalOptions() {} },
     "firebase-functions/v2/https": { HttpsError, onRequest: (_,fn) => fn, onCall: (options, callback) => {
       calls.options.push(options);
@@ -131,7 +131,9 @@ test("AI writing fails closed when RevenueCat cannot verify a subscription", asy
 test("Finik grants playback and status only to the authenticated owner during RC outage", async () => {
   const app = handlers({finikUid:"paid", unavailable:true});
   const req = {auth:{uid:"paid"}, data:{videoId:"lesson-1"}};
-  assert.equal((await app.getPremiumStatus(req)).active,true);
+  const status = await app.getPremiumStatus(req);
+  assert.equal(status.active,true);
+  assert.equal(status.finikUntil,2000000000000);
   await app.getVideoPlaybackUrl(req);
   assert.equal(app.calls.signed.length,1);
   await assert.rejects(app.getPremiumStatus({auth:{uid:"other"},data:{uid:"paid"}}),{code:"unavailable"});

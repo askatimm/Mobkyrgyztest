@@ -3,6 +3,16 @@ const assert=require("node:assert/strict");
 const crypto=require("node:crypto");
 const f=require("../lib/finik");
 const order=crypto.randomUUID();
+test("early renewal preserves remaining days and repeated receipt adds nothing",async()=>{
+ const {db,event,add}=fixture(), now=Date.now(), next=crypto.randomUUID();
+ assert(await f.settle(db,event,now));
+ add(next);
+ const renewal={...event,transactionId:"second",fields:{paymentId:next}};
+ assert(await f.settle(db,renewal,now+60000));
+ assert(await f.settle(db,renewal,now+90000));
+ assert.equal(await f.activeUntil(db,"owner"),now+60*86400000);
+ assert.equal(await f.activeUntil(db,"other"),null);
+});
 function fixture(){
   const rows=new Map();
   const db={collection:()=>({doc:id=>({id,get:async()=>({data:()=>rows.get(id)})})}),

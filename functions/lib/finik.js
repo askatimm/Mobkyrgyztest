@@ -59,8 +59,12 @@ function authentic(headers, body, now, host = HOST, path = "/finikWebhook") {
 }
 
 async function active(db, uid) {
+  return (await activeUntil(db, uid)) !== null;
+}
+
+async function activeUntil(db, uid) {
   const d = (await ref(db,"access",uid).get()).data();
-  return d?.uid === uid && Number.isSafeInteger(d.until) && d.until > Date.now();
+  return d?.uid === uid && Number.isSafeInteger(d.until) && d.until > Date.now() ? d.until : null;
 }
 
 async function create(db, uid, env, send = fetch, language) {
@@ -128,4 +132,4 @@ async function settle(db, body, now) {
     return true;
   });
 }
-module.exports = {quote,active,create,authentic,settle,canonical};
+module.exports = {quote,activeUntil,active,create,authentic,settle,canonical};
