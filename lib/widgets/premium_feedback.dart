@@ -57,9 +57,10 @@ Future<bool> openPremiumPaywall(BuildContext context, {bool serverDenied = false
                 : 'На этом аккаунте Premium не активен. Он нужен для видеоуроков и ИИ-проверки в разделе «Жазуу».',
                 textAlign: TextAlign.center),
             const SizedBox(height: 12),
-            Text(ky ? 'Төлөгөн болсоңуз, аккаунтуңузду текшериңиз:'
-                    : 'Уже оплатили? Проверьте, с каким аккаунтом вы вошли:'),
-            Text(email ?? '', style: const TextStyle(fontWeight: FontWeight.bold)),
+            PremiumWebsiteInfo(ky: ky),
+            if (email != null && email.isNotEmpty)
+              Text(email, textAlign: TextAlign.center,
+                  style: const TextStyle(fontWeight: FontWeight.w600)),
             const SizedBox(height: 18),
             OutlinedButton.icon(
               onPressed: () => Navigator.pop(sheet, true),
@@ -196,6 +197,38 @@ class _VerifyEmailState extends State<_VerifyEmail> {
           child: Text(ky ? 'Кат жөнөтүү' : 'Отправить письмо')),
         FilledButton(onPressed: busy ? null : () => _run(send: false),
           child: Text(ky ? 'Текшерүү' : 'Проверить')),
+      ],
+    );
+  }
+}
+
+class PremiumWebsiteInfo extends StatelessWidget {
+  const PremiumWebsiteInfo({super.key, required this.ky});
+
+  final bool ky;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          ky ? 'Premium кызматын 30 күнгө бул сайттан сатып алсаңыз болот:'
+              : 'Оформить Premium на 30 дней можно на сайте:',
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 4),
+        const Text(
+          'tilplus.web.app',
+          textDirection: TextDirection.ltr,
+          style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          ky ? 'Сайтка колдонмодогу аккаунтуңуз менен кириңиз.'
+              : 'Войдите на сайт с тем же аккаунтом, что и в приложении.',
+          textAlign: TextAlign.center,
+        ),
       ],
     );
   }

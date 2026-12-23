@@ -177,6 +177,10 @@ class _MembershipScreenState extends State<MembershipScreen>
                       style: const TextStyle(fontSize: 13, height: 1.4, color: LearningColors.muted))),
                 ]),
                 const SizedBox(height: 18),
+                if (_signedIn && !active && !_busy && !_statusUnavailable) ...[
+                  PremiumWebsiteInfo(ky: ky),
+                  const SizedBox(height: 12),
+                ],
                 if (_statusUnavailable)
                   TextButton.icon(onPressed: _busy ? null : _refresh,
                     icon: const Icon(Icons.refresh_rounded), label: Text('retry'.tr())),
