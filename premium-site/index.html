@@ -66,6 +66,10 @@ h1{font-size:28px;margin:10px 0 15px}li{margin:6px 0;font-size:15px}article p{ma
 <div hidden id="profile">
 <h2 data-t="profile"></h2><p id="account"></p>
 <p id="status"></p><p id="note"></p>
+<div hidden id="verify">
+<b data-t="verify"></b><p data-t="explain"></p>
+<button class="primary" id="send" data-t="send"></button>
+</div>
 <button class="primary" hidden id="buy"></button>
 <button id="check" data-t="check"></button>
 <button hidden id="retry" data-t="retry"></button>
@@ -75,6 +79,13 @@ h1{font-size:28px;margin:10px 0 15px}li{margin:6px 0;font-size:15px}article p{ma
 </section></main>
 <script type="module">
 const words = {
+ verify:['Подтвердите почту','Почтаңызды ырастаңыз'],
+ explain:['Перед оплатой откройте ссылку из письма и вернитесь сюда.','Төлөөдөн мурун каттагы шилтемени ачып, бул жерге кайтыңыз.'],
+ send:['Отправить письмо','Кат жөнөтүү'],
+ sent:['Письмо отправлено. Проверьте также папку «Спам».','Кат жөнөтүлдү. «Спам» папкасын да текшериңиз.'],
+ unsent:['Не удалось отправить письмо. Попробуйте позже.','Кат жөнөтүлгөн жок. Кийинчерээк аракет кылыңыз.'],
+ refresh:['Я подтвердил почту','Почтамды ырастадым'],
+
  title:['Развивайте кыргызский каждый день','Кыргыз тилин күн сайын өнүктүрүңүз'],
  videos:['Видеоуроки A1–C1','A1–C1 видеосабактары'],
  essay:['Проверка эссе с ИИ · B2 и C1','Эссени ЖИ менен текшерүү · B2 жана C1'],
@@ -99,6 +110,8 @@ const words = {
 };
 const el=id=>document.getElementById(id);
 let lang=localStorage.getItem('ktLanguage')==='ky'?'ky':'ru';
+let needsEmail=false, sending=false;
+const resendAfter=new Map();
 let message='', access=null, quote=null, version=0;
 const t=k=>words[k][lang==='ky'?1:0];
 function render(){
@@ -109,6 +122,8 @@ function render(){
  el('status').textContent=access?t(access.active?'active':'inactive'):'';
  if(access?.finikUntil) el('status').textContent+=' · '+t('until')+new Date(access.finikUntil).toLocaleString('ru-RU',{dateStyle:'short',timeStyle:'short'});
  el('note').textContent=quote && access.active?t('keep'):'';
+ el('verify').hidden=!needsEmail;
+ el('check').textContent=t(needsEmail?'refresh':'check');
  el('retry').hidden=message!=='pending';
  el('buy').hidden=!quote;
  if(quote) el('buy').textContent=t(access.active?'renew':'buy')+' · '+quote.expectedPrice+' сом';
@@ -127,6 +142,24 @@ async function start(){
  const app=initializeApp(config),auth=A.getAuth(app),api=F.getFunctions(app,'us-central1');
  const call=async(name,data)=>(await F.httpsCallable(api,name)(data)).data;
  const key=user=>'finikPending:'+user.uid;
+ function updateSend(){
+  const until=resendAfter.get(auth.currentUser?.uid)||0;
+  el('send').disabled=sending || until>Date.now();
+ }
+ el('send').onclick=async()=>{
+  const user=auth.currentUser;
+  if(!user || !needsEmail || sending || el('send').disabled)return;
+  const id=version;
+  sending=true;updateSend();
+  try{
+   await A.sendEmailVerification(user);
+   resendAfter.set(user.uid,Date.now()+60000);
+   setTimeout(updateSend,60100);
+   if(id===version){message='sent';render()}
+  }catch{
+   if(id===version){message='unsent';render()}
+  }finally{sending=false;updateSend()}
+ };
  async function check(){
   const user=auth.currentUser;
   if(!user)return;
@@ -135,6 +168,13 @@ async function start(){
   access=quote=null;message='wait';render();
   el('check').disabled=true;
   try{
+   const wasWaiting=needsEmail;
+   needsEmail=false;render();
+   await A.reload(user);
+   if(!current())return;
+   el('account').textContent=user.email||'';
+   if(user.emailVerified && wasWaiting)await A.getIdToken(user,true);
+   if(!current())return;
    const status=await call('getPremiumStatus');
    if(!current())return;
    if(typeof status.active!=='boolean')throw Error();
@@ -151,12 +191,13 @@ async function start(){
    if(result.uid!==user.uid || !Number.isSafeInteger(result.price) || result.price<=0 || !user.email){
     message='disabled';return;
    }
+   if(!user.emailVerified){needsEmail=true;updateSend();return}
    quote={expectedUid:user.uid,expectedPrice:result.price};
   }catch{if(current())message='failed'}
   finally{if(current()){el('check').disabled=false;render()}}
  }
  A.onAuthStateChanged(auth,user=>{
-  version++;access=quote=null;message='';
+  version++;needsEmail=false;access=quote=null;message='';
   el('login').hidden=!!user;el('profile').hidden=!user;
   el('account').textContent=user?.email||'';
   el('leave').disabled=false;render();
@@ -196,6 +237,9 @@ async function start(){
    if(id===version){message='disabled';render();el('leave').disabled=el('check').disabled=false}
   }
  };
+ window.addEventListener('focus',()=>{
+  if(needsEmail && !sending && !el('check').disabled)check();
+ });
  window.addEventListener('pageshow',e=>{
   if(e.persisted){el('leave').disabled=false;check()}
  });

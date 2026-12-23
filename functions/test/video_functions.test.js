@@ -6,8 +6,8 @@ const vm = require("node:vm");
 const { RevenueCatUnavailableError } = require("../lib/video_access");
 
 // Exercise the actual callable handlers without Firebase credentials or S3.
-function handlers({ finikUid, premium = true, unavailable = false, active = true } = {}) {
-  const calls = { premium: [], firestore: 0, signed: [], options: [] };
+function handlers({ account, finikUid, premium = true, unavailable = false, active = true } = {}) {
+  const calls = { orders: [], premium: [], firestore: 0, signed: [], options: [] };
   class HttpsError extends Error {
     constructor(code, message) { super(message); this.code = code; }
   }
@@ -17,7 +17,14 @@ function handlers({ finikUid, premium = true, unavailable = false, active = true
     revenueCat: { apiKey: "dummy", entitlementId: "KyrgyzTest Pro" },
   };
   const modules = {
-    "./lib/finik": {activeUntil: async (_,uid) => uid === finikUid ? 2000000000000 : null},
+    "firebase-admin/auth": { getAuth: () => ({ getUser: async uid => {
+      assert.equal(uid, "owner");
+      return account;
+    } }) },
+    "./lib/finik": {
+      quote: () => 10,
+      create: async (_, uid) => { calls.orders.push(uid); return "https://qr.finik.kg/test"; },
+      activeUntil: async (_,uid) => uid === finikUid ? 2000000000000 : null},
     "firebase-functions/v2": { setGlobalOptions() {} },
     "firebase-functions/v2/https": { HttpsError, onRequest: (_,fn) => fn, onCall: (options, callback) => {
       calls.options.push(options);
@@ -44,7 +51,7 @@ function handlers({ finikUid, premium = true, unavailable = false, active = true
       return premium;
     } },
   };
-  const context = { exports: {}, require: (name) => {
+  const context = { process: {env: {FINIK_ENABLED: "true"}}, fetch: () => {}, exports: {}, require: (name) => {
     assert.ok(modules[name], `unexpected module ${name}`);
     return modules[name];
   } };
@@ -137,4 +144,28 @@ test("Finik grants playback and status only to the authenticated owner during RC
   await app.getVideoPlaybackUrl(req);
   assert.equal(app.calls.signed.length,1);
   await assert.rejects(app.getPremiumStatus({auth:{uid:"other"},data:{uid:"paid"}}),{code:"unavailable"});
+});
+
+test("Finik checks the current Firebase email before creating an order", async () => {
+  const email = "buyer@example.org";
+  const req = {
+    auth: { uid: "owner", token: { email, email_verified: true } },
+    data: { expectedUid: "owner", expectedPrice: 10, emailVerified: true },
+  };
+  for (const account of [
+    { email, emailVerified: false },
+    { email: "changed@example.org", emailVerified: true },
+    { email, emailVerified: true, disabled: true },
+    { emailVerified: true },
+  ]) {
+    const app = handlers({ account, finikUid: "owner" });
+    await assert.rejects(app.createFinikPayment(req), {
+      code: "failed-precondition", message: "EMAIL_VERIFICATION_REQUIRED",
+    });
+    assert.equal(app.calls.orders.length, 0);
+    assert.equal((await app.getPremiumStatus(req)).active, true);
+  }
+  const app = handlers({ account: { email, emailVerified: true } });
+  assert.equal((await app.createFinikPayment(req)).url, "https://qr.finik.kg/test");
+  assert.deepEqual(app.calls.orders, ["owner"]);
 });

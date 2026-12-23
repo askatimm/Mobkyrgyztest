@@ -3,6 +3,7 @@ const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { defineJsonSecret } = require("firebase-functions/params");
 const logger = require("firebase-functions/logger");
 const { initializeApp } = require("firebase-admin/app");
+const { getAuth } = require("firebase-admin/auth");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { S3Client, GetObjectCommand } = require("@aws-sdk/client-s3");
 const { getSignedUrl } = require("@aws-sdk/s3-request-presigner");
@@ -850,6 +851,12 @@ exports.createFinikPayment = onCall({
   if(process.env.FINIK_ENABLED !== "true" || !price ||
       request.data?.expectedPrice !== price || request.data?.expectedUid !== uid)
     throw new HttpsError("failed-precondition","Checkout disabled");
+  // Read the current address: the ID token may predate a verification or email change.
+  const account = await getAuth().getUser(uid);
+  if (account.disabled || !account.email || account.emailVerified !== true ||
+      account.email !== request.auth.token?.email) {
+    throw new HttpsError("failed-precondition", "EMAIL_VERIFICATION_REQUIRED");
+  }
   try {
     const url = await finik.create(db,uid,process.env,fetch,request.data?.lang);
     if(url !== "busy") return {url};

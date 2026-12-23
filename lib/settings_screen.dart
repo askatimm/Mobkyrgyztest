@@ -358,6 +358,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     onTap: _openPremium,
                   ),
                   const Divider(height: 1),
+                  if (user != null && !user.isAnonymous && user.email != null) ...[
+                    ListTile(
+                      leading: Icon(user.emailVerified ? Icons.mark_email_read_outlined
+                          : Icons.mail_outline, color: LearningColors.blue),
+                      title: Text(context.locale.languageCode == 'ky'
+                          ? (user.emailVerified ? 'Почта ырасталды' : 'Почтаны ырастоо')
+                          : (user.emailVerified ? 'Почта подтверждена' : 'Подтвердить почту')),
+                      subtitle: Text(user.email!),
+                      onTap: user.emailVerified ? null : () async {
+                        await showEmailVerification(context, user, context.locale.languageCode == 'ky');
+                        if (mounted) setState(() {});
+                      },
+                    ),
+                    const Divider(height: 1),
+                  ],
                   ListTile(
                     leading: const Icon(Icons.privacy_tip_outlined, color: LearningColors.blue),
                     title: Text('account_privacy'.tr()),

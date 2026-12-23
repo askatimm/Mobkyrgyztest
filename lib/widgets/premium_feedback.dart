@@ -219,6 +219,14 @@ class _FinikButtonState extends State<_FinikButton> {
         return;
       }
       }
+      if (!mounted || !current) return;
+      final user = FirebaseAuth.instance.currentUser!;
+      if (!user.emailVerified) {
+        if (!mounted) return;
+        final verified = await showEmailVerification(context, user, widget.ky);
+        if (verified && current) await _quote();
+        return;
+      }
       final result = await FirebaseFunctions.instance
           .httpsCallable('createFinikPayment').call({
         'expectedPrice': price, 'expectedUid': widget.uid,
@@ -281,5 +289,92 @@ class _FinikButtonState extends State<_FinikButton> {
           style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
       )),
     ]);
+  }
+}
+
+Future<bool> showEmailVerification(BuildContext context, User user, bool ky) async {
+  final result = await showDialog<bool>(
+    context: context,
+    builder: (_) => _VerifyEmail(uid: user.uid, email: user.email ?? '', ky: ky),
+  );
+  return result == true;
+}
+
+class _VerifyEmail extends StatefulWidget {
+  const _VerifyEmail({required this.uid, required this.email, required this.ky});
+  final String uid;
+  final String email;
+  final bool ky;
+
+  @override
+  State<_VerifyEmail> createState() => _VerifyEmailState();
+}
+
+class _VerifyEmailState extends State<_VerifyEmail> {
+  bool busy = false;
+  String message = '';
+
+  Future<void> _run({required bool send}) async {
+    if (busy) return;
+    setState(() => busy = true);
+    final ky = widget.ky;
+    try {
+      final auth = FirebaseAuth.instance;
+      final user = auth.currentUser;
+      if (user == null || user.uid != widget.uid) {
+        throw StateError('Account changed');
+      }
+      await user.reload();
+      final fresh = auth.currentUser;
+      if (!mounted) return;
+      if (fresh == null || fresh.uid != widget.uid || fresh.email != widget.email) {
+        Navigator.pop(context, false);
+        return;
+      }
+      if (fresh.emailVerified) {
+        await fresh.getIdToken(true);
+        if (mounted) Navigator.pop(context, auth.currentUser?.uid == widget.uid);
+        return;
+      }
+      if (send) {
+        await fresh.sendEmailVerification();
+        message = ky ? 'Кат жөнөтүлдү. «Спам» папкасын да текшериңиз.'
+            : 'Письмо отправлено. Проверьте также папку «Спам».';
+      } else {
+        message = ky ? 'Почта азырынча ырастала элек.' : 'Почта пока не подтверждена.';
+      }
+    } catch (_) {
+      message = ky ? 'Кийинчерээк кайра аракет кылыңыз.' : 'Попробуйте ещё раз позже.';
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ky = widget.ky;
+    return AlertDialog(
+      scrollable: true,
+      title: Text(ky ? 'Почтаңызды ырастаңыз' : 'Подтвердите почту'),
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(widget.email),
+          const SizedBox(height: 12),
+          Text(ky ? 'Каттагы шилтемени ачып, бул жерге кайтыңыз.'
+              : 'Откройте ссылку из письма и вернитесь сюда.'),
+          if (message.isNotEmpty) Text(message),
+          if (busy) const LinearProgressIndicator(),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false),
+          child: Text(ky ? 'Жабуу' : 'Закрыть')),
+        TextButton(onPressed: busy ? null : () => _run(send: true),
+          child: Text(ky ? 'Кат жөнөтүү' : 'Отправить письмо')),
+        FilledButton(onPressed: busy ? null : () => _run(send: false),
+          child: Text(ky ? 'Текшерүү' : 'Проверить')),
+      ],
+    );
   }
 }

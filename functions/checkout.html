@@ -52,6 +52,14 @@ async function check(){
  try{
   const {data}=await httpsCallable(api,'getPremiumStatus')();
   if(version!==generation || user!==auth.currentUser)return;
+  if(!data.active && !user.emailVerified){
+   say('Для оплаты подтвердите почту на сайте TilPlus.');
+   const link=document.createElement('a');
+   link.href='https://tilplus.web.app/';
+   link.textContent=' Открыть TilPlus';
+   el('msg').append(link);
+   return;
+  }
   if(!data.active){
    const result=await httpsCallable(api,'getFinikQuote')();
    if(version!==generation || user!==auth.currentUser || result.data.uid!==user.uid)return;
