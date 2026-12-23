@@ -33,7 +33,6 @@ Future<bool> openPremiumPaywall(BuildContext context, {bool serverDenied = false
 
   try {
     final uid = user.uid;
-    final email = user.emailVerified ? user.email : null;
     if (!serverDenied && !statusChecked && await PremiumService.refreshStatus()) {
       return true;
     }
@@ -60,9 +59,6 @@ Future<bool> openPremiumPaywall(BuildContext context, {bool serverDenied = false
                 textAlign: TextAlign.center),
             const SizedBox(height: 12),
             PremiumWebsiteInfo(ky: ky),
-            if (email != null && email.isNotEmpty)
-              Text(email, textAlign: TextAlign.center,
-                  style: const TextStyle(fontWeight: FontWeight.w600)),
             const SizedBox(height: 18),
             OutlinedButton.icon(
               onPressed: () => Navigator.pop(sheet, true),
@@ -204,21 +200,27 @@ class _VerifyEmailState extends State<_VerifyEmail> {
   }
 }
 
-class PremiumWebsiteInfo extends StatelessWidget {
+class PremiumWebsiteInfo extends StatefulWidget {
   const PremiumWebsiteInfo({super.key, required this.ky});
 
   final bool ky;
 
   @override
+  State<PremiumWebsiteInfo> createState() => _PremiumWebsiteInfoState();
+}
+
+class _PremiumWebsiteInfoState extends State<PremiumWebsiteInfo> {
+  late final Stream<String?> _provider =
+      FirebaseAuth.instance.idTokenChanges().asyncMap<String?>((user) async {
+    if (user == null) return null;
+    final token = await user.getIdTokenResult();
+    if (user.uid != FirebaseAuth.instance.currentUser?.uid) return null;
+    return token.signInProvider;
+  });
+
+  @override
   Widget build(BuildContext context) {
-    final verified = FirebaseAuth.instance.currentUser?.emailVerified == true;
-    final instructions = verified
-        ? (ky ? 'Сайтка колдонмодогу аккаунтуңуз менен кириңиз.'
-              : 'Войдите на сайт с тем же аккаунтом, что и в приложении.')
-        : (ky ? 'Эгер почтаңызга кире албасаңыз, «Орнотуулар» бөлүмүнөн аккаунтуңуздан чыгыңыз. '
-                'Адегенде KyrgyzTest колдонмосуна Google аркылуу кириңиз. Андан соң сайттан ошол эле Google аккаунтун тандаңыз.'
-              : 'Если доступа к почте нет, выйдите из аккаунта в настройках. '
-                'Сначала войдите в KyrgyzTest через Google, затем выберите тот же Google-аккаунт на сайте.');
+    final ky = widget.ky;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -233,10 +235,21 @@ class PremiumWebsiteInfo extends StatelessWidget {
           textDirection: ui.TextDirection.ltr,
           style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
         ),
-        const SizedBox(height: 8),
-        Text(
-          instructions,
-          textAlign: TextAlign.center,
+        StreamBuilder<String?>(
+          stream: _provider,
+          builder: (context, snapshot) {
+            if (!snapshot.hasData || snapshot.data == 'google.com') {
+              return const SizedBox.shrink();
+            }
+            return Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                ky ? 'Колдонмого жана сайтка бир эле Google аккаунту менен кириңиз.'
+                    : 'Войдите в приложение и на сайт через один Google-аккаунт.',
+                textAlign: TextAlign.center,
+              ),
+            );
+          },
         ),
       ],
     );
