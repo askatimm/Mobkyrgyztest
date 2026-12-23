@@ -79,6 +79,12 @@ h1{font-size:28px;margin:10px 0 15px}li{margin:6px 0;font-size:15px}article p{ma
 </section></main>
 <script type="module">
 const words = {
+ domain:['Вход через Google не настроен для этого сайта.','Бул сайт үчүн Google аркылуу кирүү жөндөлгөн эмес.'],
+ blocked:['Разрешите всплывающие окна для TilPlus и повторите вход.','TilPlus үчүн калкыма терезелерге уруксат берип, кайра кириңиз.'],
+ closed:['Окно входа закрыто. Попробуйте снова.','Кирүү терезеси жабылды. Кайра аракет кылыңыз.'],
+ provider:['Вход через Google отключён.','Google аркылуу кирүү өчүрүлгөн.'],
+ network:['Проверьте интернет и повторите вход.','Интернет байланышын текшерип, кайра кириңиз.'],
+ googleError:['Не удалось войти через Google.','Google аркылуу кирүү ишке ашкан жок.'],
  verify:['Подтвердите почту','Почтаңызды ырастаңыз'],
  explain:['Перед оплатой откройте ссылку из письма и вернитесь сюда.','Төлөөдөн мурун каттагы шилтемени ачып, бул жерге кайтыңыз.'],
  send:['Отправить письмо','Кат жөнөтүү'],
@@ -114,11 +120,22 @@ let needsEmail=false, sending=false;
 const resendAfter=new Map();
 let message='', access=null, quote=null, version=0;
 const t=k=>words[k][lang==='ky'?1:0];
+let googleCode='';
+const googleErrors={
+ 'auth/unauthorized-domain':'domain',
+ 'auth/popup-blocked':'blocked',
+ 'auth/popup-closed-by-user':'closed',
+ 'auth/operation-not-allowed':'provider',
+ 'auth/network-request-failed':'network'
+};
 function render(){
  document.documentElement.lang=lang;
  for(const k of ['ky','ru']) el(k).setAttribute('aria-pressed',String(k===lang));
  document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));
  el('msg').textContent=message?t(message):'';
+ if(googleCode && (message==='googleError' || message===googleErrors[googleCode])){
+  el('msg').textContent+=' ('+googleCode+')';
+ }
  el('status').textContent=access?t(access.active?'active':'inactive'):'';
  if(access?.finikUntil) el('status').textContent+=' · '+t('until')+new Date(access.finikUntil).toLocaleString('ru-RU',{dateStyle:'short',timeStyle:'short'});
  el('note').textContent=quote && access.active?t('keep'):'';
@@ -203,18 +220,23 @@ async function start(){
   el('leave').disabled=false;render();
   if(user) check();
  });
- async function login(action){
+ async function login(action,google=false){
+  googleCode='';message='';render();
   const buttons=el('login').querySelectorAll('button');
   buttons.forEach(b=>b.disabled=true);
   try{await action();el('login').reset()}
-  catch{message='error';render()}
+  catch(error){
+   if(google && /^auth\/[a-z0-9-]+$/.test(error?.code))googleCode=error.code;
+   message=google?(googleErrors[googleCode]||'googleError'):'error';
+   render();
+  }
   finally{buttons.forEach(b=>b.disabled=false)}
  }
  el('login').onsubmit=e=>{
   e.preventDefault();
   login(()=>A.signInWithEmailAndPassword(auth,el('email').value.trim(),el('pass').value));
  };
- el('google').onclick=()=>login(()=>A.signInWithPopup(auth,new A.GoogleAuthProvider()));
+ el('google').onclick=()=>login(()=>A.signInWithPopup(auth,new A.GoogleAuthProvider()),true);
  el('leave').onclick=()=>A.signOut(auth);
  el('check').onclick=check;
  el('retry').onclick=()=>{
