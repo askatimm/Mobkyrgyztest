@@ -1,5 +1,3 @@
-import 'package:flutter/foundation.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -63,11 +61,6 @@ Future<bool> openPremiumPaywall(BuildContext context, {bool serverDenied = false
                     : 'Уже оплатили? Проверьте, с каким аккаунтом вы вошли:'),
             Text(email ?? '', style: const TextStyle(fontWeight: FontWeight.bold)),
             const SizedBox(height: 18),
-            if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android &&
-                const bool.fromEnvironment('DIRECT_FINIK')) ...[
-              _FinikButton(uid: uid, ky: ky),
-              const SizedBox(height: 10),
-            ],
             OutlinedButton.icon(
               onPressed: () => Navigator.pop(sheet, true),
               icon: const Icon(Icons.refresh),
@@ -115,181 +108,10 @@ void showPremiumError(BuildContext context, Object error) {
 }
 
 
-Widget finikMembershipButton(String uid, bool ky, int? until) =>
-    _FinikButton(key: ValueKey((uid, until, ky)), uid: uid, ky: ky,
-        embedded: true, until: until);
-
 String finikDate(int ms) {
   final d = DateTime.fromMillisecondsSinceEpoch(ms);
   String two(int n) => n.toString().padLeft(2, '0');
   return '${two(d.day)}.${two(d.month)}.${d.year} ${two(d.hour)}:${two(d.minute)}';
-}
-
-class _FinikButton extends StatefulWidget {
-  const _FinikButton({super.key, required this.uid, required this.ky,
-      this.embedded = false, this.until});
-  final bool embedded;
-  final int? until;
-  final String uid;
-  final bool ky;
-
-  @override
-  State<_FinikButton> createState() => _FinikButtonState();
-}
-
-class _FinikButtonState extends State<_FinikButton> {
-  int? price;
-  bool loading = true;
-  bool failed = false;
-  bool opened = false;
-
-  @override
-  void initState() {
-    super.initState();
-    PremiumService.premiumStatus.addListener(_onAccess);
-    _quote();
-  }
-
-  void _onAccess() {
-    if (widget.embedded || !current || !PremiumService.premiumStatus.value) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !current || !PremiumService.premiumStatus.value) return;
-      if (ModalRoute.of(context)?.isCurrent == true) {
-        Navigator.pop(context, true);
-      }
-    });
-    WidgetsBinding.instance.scheduleFrame();
-  }
-
-  @override
-  void dispose() {
-    PremiumService.premiumStatus.removeListener(_onAccess);
-    super.dispose();
-  }
-
-  bool get current => mounted && FirebaseAuth.instance.currentUser?.uid == widget.uid;
-
-  Future<void> _quote() async {
-    try {
-      final result = await FirebaseFunctions.instance.httpsCallable('getFinikQuote').call();
-      if (!current || result.data['uid'] != widget.uid) return;
-      final value = result.data['price'];
-      if (value != null && (value is! int || value <= 0)) {
-        throw const FormatException();
-      }
-      setState(() {
-        price = value as int?;
-        loading = false;
-        failed = false;
-      });
-    } catch (_) {
-      if (mounted) setState(() { loading = false; failed = true; });
-    }
-  }
-
-  Future<void> _pay() async {
-    if (!current || loading || price == null) return;
-    setState(() { loading = true; failed = false; });
-    try {
-      final active = await PremiumService.refreshStatus(forceRefresh: true);
-      if (!mounted || !current) return;
-      if (active != (widget.until != null) ||
-          PremiumService.details.value?.until != widget.until) {
-        return;
-      }
-      if (widget.until != null) {
-        if (!mounted) return;
-        final ky = widget.ky;
-        final confirmed = await showDialog<bool>(
-          context: context,
-          builder: (dialog) => AlertDialog(
-            title: Text(ky ? 'Premium мөөнөтүн узартасызбы?' : 'Продлить Premium?'),
-            content: Text(ky ? 'Дагы 30 күн үчүн $price сом төлөйсүз.' :
-                'Стоимость дополнительных 30 дней: $price сом.'),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(dialog, false),
-                child: Text(ky ? 'Жокко чыгаруу' : 'Отмена')),
-              FilledButton(onPressed: () => Navigator.pop(dialog, true),
-                child: Text(ky ? 'Төлөөгө өтүү' : 'Перейти к оплате')),
-            ],
-          ),
-        );
-        if (confirmed != true || !current ||
-            PremiumService.details.value?.until != widget.until) {
-        return;
-      }
-      }
-      if (!mounted || !current) return;
-      final user = FirebaseAuth.instance.currentUser!;
-      if (!user.emailVerified) {
-        if (!mounted) return;
-        final verified = await showEmailVerification(context, user, widget.ky);
-        if (verified && current) await _quote();
-        return;
-      }
-      final result = await FirebaseFunctions.instance
-          .httpsCallable('createFinikPayment').call({
-        'expectedPrice': price, 'expectedUid': widget.uid,
-        'lang': widget.ky ? 'ky' : 'ru',
-      });
-      if (!current) return;
-      final uri = Uri.parse(result.data['url'] as String);
-      if (uri.scheme != 'https' || uri.userInfo.isNotEmpty || uri.port != 443 ||
-          !RegExp(r'(^|[.])(finik|averspay)[.]kg$').hasMatch(uri.host)) {
-        throw const FormatException();
-      }
-      if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
-        throw StateError('Finik');
-      }
-      if (mounted) setState(() => opened = true);
-    } catch (_) {
-      if (mounted) setState(() => failed = true);
-    } finally {
-      if (mounted) setState(() => loading = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final ky = widget.ky;
-    if (loading) return const LinearProgressIndicator();
-    if (opened && !widget.embedded) {
-      return Text(ky ? 'Төлөгөндөн кийин кирүү укугун текшериңиз.'
-          : 'После оплаты нажмите «Проверить доступ».');
-    }
-    if (failed) {
-      return TextButton(onPressed: () {
-        setState(() => loading = true);
-        _quote();
-      }, child: Text(ky ? 'Бааны кайра текшерүү' : 'Оплата недоступна. Обновить цену'));
-    }
-    if (price == null) {
-      return Text(ky ? 'Бул аккаунт үчүн төлөм азыр жеткиликсиз.'
-          : 'Оплата для этого аккаунта пока недоступна.');
-    }
-    final label = widget.until != null
-        ? (ky ? '30 күнгө узартуу · $price сом' : 'Продлить на 30 дней · $price сом')
-        : (ky ? 'Finik аркылуу төлөө · $price сом' : 'Оплатить через Finik · $price сом');
-    return Column(mainAxisSize: MainAxisSize.min, children: [
-      Text(ky ? '30 күнгө · Автоматтык узартуу жок' : '30 дней · Без автопродления',
-          textAlign: TextAlign.center, style: const TextStyle(
-            fontSize: 13, height: 1.5, color: Color(0xFF536679))),
-      const SizedBox(height: 10),
-      SizedBox(width: double.infinity, child: FilledButton.icon(
-        onPressed: _pay,
-        style: FilledButton.styleFrom(
-          backgroundColor: const Color(0xFF284F77),
-          foregroundColor: Colors.white,
-          minimumSize: const Size(0, 52),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
-        icon: Icon(widget.until == null ? Icons.open_in_new_rounded :
-            Icons.update_rounded, size: 20),
-        label: Text(label, textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-      )),
-    ]);
-  }
 }
 
 Future<bool> showEmailVerification(BuildContext context, User user, bool ky) async {

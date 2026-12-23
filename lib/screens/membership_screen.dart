@@ -59,36 +59,11 @@ class _MembershipScreenState extends State<MembershipScreen>
     }
   }
 
-  Future<void> _billing({bool restore = false}) async {
-    if (_busy) return;
-    if (DesignPreview.enabled) {
-      _notice('design_preview_action');
-      return;
-    }
-    if (!_signedIn) {
-      await Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => const LoginScreen(),
-      ));
-      if (mounted) await _refresh();
-      return;
-    }
-    setState(() => _busy = true);
-    try {
-      final bool active;
-      if (restore) {
-        active = await PremiumService.restorePurchases();
-      } else {
-        active = await openPremiumPaywall(context);
-      }
-      if (!mounted) return;
-      setState(() => _statusUnavailable = false);
-      if (restore) _notice(active ? 'premium_restored' : 'premium_no_purchases');
-
-    } catch (error) {
-      if (mounted) showPremiumError(context, error);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+  Future<void> _signIn() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => const LoginScreen(returnToPreviousOnSuccess: true),
+    ));
+    if (mounted) await _refresh();
   }
 
   void _notice(String key) {
@@ -109,7 +84,6 @@ class _MembershipScreenState extends State<MembershipScreen>
   @override
   Widget build(BuildContext context) {
     final ky = context.locale.languageCode == 'ky';
-    final direct = PremiumService.directFinik && !DesignPreview.enabled;
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FA),
       appBar: AppBar(
@@ -209,48 +183,18 @@ class _MembershipScreenState extends State<MembershipScreen>
                 if (!_signedIn && !DesignPreview.enabled) ...[
                   Text('premium_sign_in_required'.tr()), const SizedBox(height: 12),
                 ],
-                if (direct && _signedIn) ...[
-                  if (!_busy && !_statusUnavailable)
-                    ValueListenableBuilder(
-                      valueListenable: PremiumService.details,
-                      builder: (context, status, _) {
-                        final until = status?.until;
-                        if (status == null || status.active != active || (active && until == null)) {
-                          return const SizedBox.shrink();
-                        }
-                        return Column(children: [
-                          if (until != null)
-                            Text(ky ? 'Калган күндөр сакталат.' : 'Оставшиеся дни сохранятся.',
-                              style: const TextStyle(color: LearningColors.muted, fontSize: 13)),
-                          finikMembershipButton(FirebaseAuth.instance.currentUser!.uid, ky, until),
-                        ]);
-                      },
-                    ),
-                ] else if (!active)
+                if (!_signedIn && !DesignPreview.enabled)
                   FilledButton(
-                    onPressed: _busy ? null : () => _billing(),
-                    child: Padding(padding: const EdgeInsets.symmetric(vertical: 12),
-                      child: Text((_signedIn || DesignPreview.enabled
-                          ? 'video_open_paywall' : 'premium_sign_in').tr())),
+                    onPressed: _busy ? null : _signIn,
+                    child: Text('premium_sign_in'.tr()),
+                  )
+                else if (_signedIn && !active && !_statusUnavailable)
+                  OutlinedButton.icon(
+                    onPressed: _busy ? null : _refresh,
+                    icon: const Icon(Icons.refresh),
+                    label: Text(ky ? 'Кирүү укугун текшерүү' : 'Проверить доступ'),
                   ),
                 const SizedBox(height: 12),
-                if (!direct) ...[
-                OutlinedButton.icon(
-                  onPressed: _busy ? null : () => _billing(restore: true),
-                  icon: const Icon(Icons.restore_rounded),
-                  label: Text('premium_restore'.tr()),
-                ),
-                TextButton.icon(
-                  onPressed: _busy ? null : () => _openUrl(Uri.parse(
-                    'https://play.google.com/store/account/subscriptions')),
-                  icon: const Icon(Icons.open_in_new_rounded),
-                  label: Text('premium_manage'.tr()),
-                ),
-                const SizedBox(height: 12),
-                Text('premium_store_notice'.tr(), style: const TextStyle(
-                  color: LearningColors.muted, height: 1.5, fontSize: 13)),
-                const SizedBox(height: 12),
-                ],
                 Wrap(alignment: WrapAlignment.center, spacing: 4, children: [
                   TextButton(onPressed: () => _openUrl(LegalConfig.httpsUri(LegalConfig.privacyUrl)),
                     child: Text('privacy_policy'.tr())),

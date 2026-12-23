@@ -12,9 +12,6 @@ import 'premium_session.dart';
 class PremiumService {
   /// UI status only. Firebase Functions independently authorize every video URL.
   static final ValueNotifier<bool> premiumStatus = ValueNotifier(false);
-  static bool get directFinik => !kIsWeb &&
-      defaultTargetPlatform == TargetPlatform.android &&
-      const bool.fromEnvironment('DIRECT_FINIK');
   static final details = ValueNotifier<({bool active, int? until})?>(null);
   static int _revision = 0;
 

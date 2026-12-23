@@ -25,13 +25,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   String _previewName = '';
 
   Future<void> _openPremium() async {
-    if (DesignPreview.enabled || PremiumService.directFinik || PremiumService.premiumStatus.value) {
-      await Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => const MembershipScreen(),
-      ));
-      return;
-    }
-    await openPremiumPaywall(context);
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => const MembershipScreen(),
+    ));
   }
 
   @override
