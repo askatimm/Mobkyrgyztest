@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>KyrgyzTest · Premium</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#142e4b;background:linear-gradient(155deg,#c7e6ff,#eff7ff 60%,#deefff);font:16px/1.5 system-ui,sans-serif;min-height:100vh}
+header,main{width:min(960px,92%);margin:auto}
+header,.brand,nav{display:flex;align-items:center;gap:9px}
+header{justify-content:space-between;padding:32px 0}
+.brand{font-size:21px;font-weight:750;letter-spacing:-.6px}
+main{display:grid;grid-template-columns:1.1fr 1fr;margin-top:7vh;padding-bottom:40px;box-shadow:0 25px 65px -45px #305f93}
+article,section{padding:clamp(24px,4vw,46px)}
+article{position:relative;overflow:hidden;background:#1e3d5b;color:white;border-radius:26px 0 0 26px;padding-bottom:110px}
+.land{position:absolute;bottom:0;left:0;width:100%}
+strong{color:#f9d899;letter-spacing:2px;font-size:14px}
+h1{font-size:clamp(30px,3.1vw,44px);line-height:1.13;letter-spacing:-1px;margin:24px 0 30px}
+ul{list-style:none;padding:0}li{margin:12px 0;padding-left:26px;position:relative}
+li:before{content:'✓';position:absolute;left:0;color:#ffda94}
+article p{color:#c9dcef;font-size:14px;margin-top:26px}
+section{background:white;border-radius:0 26px 26px 0}
+h2{margin:0;font-size:24px;line-height:1.25}
+p,output{color:#52667b;font-size:15px;overflow-wrap:anywhere}
+input,button{font:inherit;padding:12px;width:100%;border:1px solid #cedceb;border-radius:12px;color:inherit;background:white}
+input{margin:5px 0 13px}
+label{font-size:14px;font-weight:600}
+button{font-weight:650;cursor:pointer;margin-top:10px}
+button:hover{filter:brightness(.95)}
+button:disabled{opacity:.55;cursor:wait}
+.primary,nav [aria-pressed=true]{background:#165fa9;color:white;border-color:transparent}
+nav{background:#ffffff85;border-radius:12px;padding:4px;gap:0}
+nav button{font-size:14px;padding:6px 12px;border:none;border-radius:9px;background:none;margin:0}
+output{display:block;margin-top:12px}output:empty{margin:0}
+#account{font-weight:650}#status{color:#196852}#leave{border:none;color:#245b94}
+@media(max-width:730px){
+header{padding:18px 0}main{display:block;max-width:510px;margin-top:0}
+article,section{border-radius:20px;padding:22px}
+article{margin-bottom:12px;padding-bottom:48px}
+h1{font-size:28px;margin:10px 0 15px}li{margin:6px 0;font-size:15px}article p{margin:14px 0 0}
+.land{height:45px}h2{font-size:22px}
+}
+</style>
+<header><div class="brand"><svg width="29" height="28" viewBox="0 0 30 26" aria-hidden="true"><path fill="#1463af" d="M1 3Q8 1 14 5V24Q8 20 1 22ZM29 3Q22 1 16 5V24Q22 20 29 22Z"/></svg>KyrgyzTest</div>
+<nav><button id="ky">Кыр</button><button id="ru">Рус</button></nav></header>
+<main>
+<article>
+<strong>✧ PREMIUM</strong>
+<h1 data-t="title"></h1>
+<ul><li data-t="videos"></li><li data-t="essay"></li></ul>
+<p data-t="terms"></p>
+<svg class="land" viewBox="0 0 500 90" preserveAspectRatio="none" aria-hidden="true">
+<path fill="#405e79" d="M0 50L58 28 89 40 115 35 180 60 245 43 271 49 331 25 352 34 399 8 435 27 450 22 500 46V90H0Z"/>
+<path fill="#2d4e6b" d="M0 68L95 47 168 65 223 54 297 65 370 40 409 48 468 31 500 41V90H0Z"/></svg>
+</article>
+<section>
+<form hidden id="login">
+<h2 data-t="signin"></h2><p data-t="same"></p>
+<label><span data-t="email"></span><input id="email" type="email" autocomplete="username" required></label>
+<label><span data-t="password"></span><input id="pass" type="password" autocomplete="current-password" required></label>
+<button class="primary" data-t="enter"></button>
+<button type="button" id="google" data-t="google"></button>
+</form>
+<div hidden id="profile">
+<h2 data-t="profile"></h2><p id="account"></p>
+<p id="status"></p><p id="note"></p>
+<button class="primary" hidden id="buy"></button>
+<button id="check" data-t="check"></button>
+<button hidden id="retry" data-t="retry"></button>
+<button id="leave" data-t="leave"></button>
+</div>
+<output id="msg" role="status">…</output>
+</section></main>
+<script type="module">
+const words = {
+ title:['Развивайте кыргызский каждый день','Кыргыз тилин күн сайын өнүктүрүңүз'],
+ videos:['Видеоуроки A1–C1','A1–C1 видеосабактары'],
+ essay:['Проверка эссе с ИИ · B2 и C1','Эссени ЖИ менен текшерүү · B2 жана C1'],
+ terms:['30 дней · Без автопродления','30 күн · Автоматтык узартуу жок'],
+ signin:['Вход в KyrgyzTest','KyrgyzTest аккаунтуна кирүү'],
+ same:['Используйте тот же аккаунт, что и в приложении.','Колдонмодогу аккаунтуңуз менен кириңиз.'],
+ email:['Электронная почта','Электрондук почта'],password:['Пароль','Сырсөз'],
+ enter:['Войти','Кирүү'],google:['Войти через Google','Google аркылуу кирүү'],
+ profile:['Ваш аккаунт','Аккаунтуңуз'],check:['Проверить доступ','Кирүү укугун текшерүү'],
+ leave:['Сменить аккаунт','Аккаунтту алмаштыруу'],
+ active:['Premium активен','Premium активдүү'],inactive:['Premium пока не активен','Premium азырынча активдүү эмес'],
+ until:['Доступ до ','Аяктоо күнү: '],renew:['Продлить на 30 дней','30 күнгө узартуу'],
+ buy:['Оплатить через Finik','Finik аркылуу төлөө'],
+ keep:['Оставшиеся дни сохранятся. Оплата через Finik.','Калган күндөр сакталат. Төлөм Finik аркылуу.'],
+ wait:['Проверяем доступ…','Текшерүү жүрүп жатат…'],
+ failed:['Не удалось проверить доступ. Повторите проверку.','Текшерүү ишке ашкан жок. Кайра текшериңиз.'],
+ disabled:['Оплата сейчас недоступна.','Азыр төлөө мүмкүн эмес.'],
+ error:['Не удалось войти. Повторите попытку.','Кирүү ишке ашкан жок. Кайра аракет кылыңыз.'],
+ retry:['Платёж отменён, деньги не списаны','Төлөм жокко чыгарылды, акча алынган жок'],
+ pending:['Если деньги списаны, не платите повторно. Дождитесь подтверждения и проверьте доступ.','Акча алынган болсо, кайра төлөбөңүз. Ырастоону күтүп, кирүү укугун текшериңиз.'],
+ init:['Не удалось подключиться. Обновите страницу.','Туташуу мүмкүн болбой калды. Баракты жаңылаңыз.']
+};
+const el=id=>document.getElementById(id);
+let lang=localStorage.getItem('ktLanguage')==='ky'?'ky':'ru';
+let message='', access=null, quote=null, version=0;
+const t=k=>words[k][lang==='ky'?1:0];
+function render(){
+ document.documentElement.lang=lang;
+ for(const k of ['ky','ru']) el(k).setAttribute('aria-pressed',String(k===lang));
+ document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));
+ el('msg').textContent=message?t(message):'';
+ el('status').textContent=access?t(access.active?'active':'inactive'):'';
+ if(access?.finikUntil) el('status').textContent+=' · '+t('until')+new Date(access.finikUntil).toLocaleString('ru-RU',{dateStyle:'short',timeStyle:'short'});
+ el('note').textContent=quote && access.active?t('keep'):'';
+ el('retry').hidden=message!=='pending';
+ el('buy').hidden=!quote;
+ if(quote) el('buy').textContent=t(access.active?'renew':'buy')+' · '+quote.expectedPrice+' сом';
+}
+for(const k of ['ky','ru']) el(k).onclick=()=>{
+ lang=k;render();localStorage.setItem('ktLanguage',k);
+};
+render();
+async function start(){
+ const base='https://www.gstatic.com/firebasejs/10.14.1/firebase-';
+ const [{initializeApp},A,F,config]=await Promise.all([
+  import(base+'app.js'),import(base+'auth.js'),import(base+'functions.js'),
+  fetch('/__/firebase/init.json').then(r=>r.json())
+ ]);
+ if(config.projectId!=='kyrgyztest-app') throw Error('Wrong project');
+ const app=initializeApp(config),auth=A.getAuth(app),api=F.getFunctions(app,'us-central1');
+ const call=async(name,data)=>(await F.httpsCallable(api,name)(data)).data;
+ const key=user=>'finikPending:'+user.uid;
+ async function check(){
+  const user=auth.currentUser;
+  if(!user)return;
+  const id=++version;
+  const current=()=>id===version && user===auth.currentUser;
+  access=quote=null;message='wait';render();
+  el('check').disabled=true;
+  try{
+   const status=await call('getPremiumStatus');
+   if(!current())return;
+   if(typeof status.active!=='boolean')throw Error();
+   access=status;message='';
+   const previous=sessionStorage.getItem(key(user));
+   if(previous!==null){
+    if(!(status.finikUntil>Number(previous))){message='pending';return}
+    sessionStorage.removeItem(key(user));
+    return;
+   }
+   if(status.active && !status.finikUntil)return;
+   const result=await call('getFinikQuote');
+   if(!current())return;
+   if(result.uid!==user.uid || !Number.isSafeInteger(result.price) || result.price<=0 || !user.email){
+    message='disabled';return;
+   }
+   quote={expectedUid:user.uid,expectedPrice:result.price};
+  }catch{if(current())message='failed'}
+  finally{if(current()){el('check').disabled=false;render()}}
+ }
+ A.onAuthStateChanged(auth,user=>{
+  version++;access=quote=null;message='';
+  el('login').hidden=!!user;el('profile').hidden=!user;
+  el('account').textContent=user?.email||'';
+  el('leave').disabled=false;render();
+  if(user) check();
+ });
+ async function login(action){
+  const buttons=el('login').querySelectorAll('button');
+  buttons.forEach(b=>b.disabled=true);
+  try{await action();el('login').reset()}
+  catch{message='error';render()}
+  finally{buttons.forEach(b=>b.disabled=false)}
+ }
+ el('login').onsubmit=e=>{
+  e.preventDefault();
+  login(()=>A.signInWithEmailAndPassword(auth,el('email').value.trim(),el('pass').value));
+ };
+ el('google').onclick=()=>login(()=>A.signInWithPopup(auth,new A.GoogleAuthProvider()));
+ el('leave').onclick=()=>A.signOut(auth);
+ el('check').onclick=check;
+ el('retry').onclick=()=>{
+  if(auth.currentUser && message==='pending'){sessionStorage.removeItem(key(auth.currentUser));check()}
+ };
+ el('buy').onclick=async()=>{
+  const user=auth.currentUser,id=version;
+  if(!quote || user?.uid!==quote.expectedUid)return;
+  const data={...quote,lang};
+  quote=null;render();el('leave').disabled=el('check').disabled=true;
+  try{
+   const result=await call('createFinikPayment',data);
+   if(id!==version || user!==auth.currentUser)return;
+   const url=new URL(result.url);
+   if(url.protocol!=='https:' || url.port || url.username || url.password ||
+      !/(^|\.)(finik|averspay)\.kg$/.test(url.hostname))throw Error();
+   sessionStorage.setItem(key(user),String(access.finikUntil||0));
+   location.assign(url.href);
+  }catch{
+   if(id===version){message='disabled';render();el('leave').disabled=el('check').disabled=false}
+  }
+ };
+ window.addEventListener('pageshow',e=>{
+  if(e.persisted){el('leave').disabled=false;check()}
+ });
+}
+start().catch(()=>{message='init';render()});
+</script>
+</html>
