@@ -33,7 +33,7 @@ Future<bool> openPremiumPaywall(BuildContext context, {bool serverDenied = false
 
   try {
     final uid = user.uid;
-    final email = user.email;
+    final email = user.emailVerified ? user.email : null;
     if (!serverDenied && !statusChecked && await PremiumService.refreshStatus()) {
       return true;
     }
@@ -211,6 +211,14 @@ class PremiumWebsiteInfo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final verified = FirebaseAuth.instance.currentUser?.emailVerified == true;
+    final instructions = verified
+        ? (ky ? 'Сайтка колдонмодогу аккаунтуңуз менен кириңиз.'
+              : 'Войдите на сайт с тем же аккаунтом, что и в приложении.')
+        : (ky ? 'Эгер почтаңызга кире албасаңыз, «Орнотуулар» бөлүмүнөн аккаунтуңуздан чыгыңыз. '
+                'Адегенде KyrgyzTest колдонмосуна Google аркылуу кириңиз. Андан соң сайттан ошол эле Google аккаунтун тандаңыз.'
+              : 'Если доступа к почте нет, выйдите из аккаунта в настройках. '
+                'Сначала войдите в KyrgyzTest через Google, затем выберите тот же Google-аккаунт на сайте.');
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -227,8 +235,7 @@ class PremiumWebsiteInfo extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Text(
-          ky ? 'Сайтка колдонмодогу аккаунтуңуз менен кириңиз.'
-              : 'Войдите на сайт с тем же аккаунтом, что и в приложении.',
+          instructions,
           textAlign: TextAlign.center,
         ),
       ],
