@@ -1,5 +1,6 @@
 {
   "hosting": {
+    "site": "bilimplus",
     "public": "premium-site",
     "headers": [
       {
