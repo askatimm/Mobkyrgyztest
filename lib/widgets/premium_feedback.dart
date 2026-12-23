@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -220,7 +222,7 @@ class PremiumWebsiteInfo extends StatelessWidget {
         const SizedBox(height: 4),
         const Text(
           'tilplus.web.app',
-          textDirection: TextDirection.ltr,
+          textDirection: ui.TextDirection.ltr,
           style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 8),
